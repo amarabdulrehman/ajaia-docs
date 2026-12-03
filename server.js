@@ -331,7 +331,8 @@ function createApp(dbFile = ':memory:', { seedDocs = true } = {}) {
     if (method !== 'GET' && req.headers.origin) {
       let originHost = null;
       try { originHost = new URL(req.headers.origin).host; } catch { /* malformed */ }
-      if (originHost !== req.headers.host) throw new HttpError(403, 'Cross-site request refused');
+      const ownHosts = [req.headers.host, ...String(req.headers['x-forwarded-host'] || '').split(',').map((h) => h.trim())];
+      if (!originHost || !ownHosts.includes(originHost)) throw new HttpError(403, 'Cross-site request refused');
     }
 
     if (method === 'GET' && pathname === '/api/users') {
