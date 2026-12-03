@@ -1,6 +1,15 @@
 # Submission - Ajaia AI-Native Full Stack Developer Assignment
 Candidate: Amar Abdur Rehman
 
+## 60-second reviewer quick-start
+1. Open the live URL below. Click **alice@example.com** (no password).
+2. Open "Welcome to Ajaia Docs": edit, bold some text, add a list. It auto-saves.
+3. Click **Share**, add `carol@example.com` as *viewer*.
+4. In an incognito window, open the same URL and sign in as **carol@example.com**: the doc is under "Shared with me", read-only.
+5. Back as Alice, on the dashboard: **Upload .txt / .md** turns a file into a new editable document. In a document, **Export .md** and **Export PDF** download it.
+
+Note: free hosting sleeps when idle (first load can take ~30-50 s) and its disk is not durable, so data resets on redeploy/restart. The demo accounts and docs are re-seeded.
+
 ## Links
 - Live product: **<PASTE DEPLOYED URL>**
 - Walkthrough video: **<PASTE LOOM/YOUTUBE URL>** (also in `VIDEO_URL.txt`)
