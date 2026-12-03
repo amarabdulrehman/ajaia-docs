@@ -1,0 +1,5 @@
+node_modules
+*.sqlite*
+.DS_Store
+STATUS.md
+ASSIGNMENT_BRIEF.md
