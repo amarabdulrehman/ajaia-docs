@@ -3,4 +3,4 @@ services:
     name: ajaia-docs
     runtime: docker
     plan: free
-    healthCheckPath: /api/users
+    healthCheckPath: /healthz

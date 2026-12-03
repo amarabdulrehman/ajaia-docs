@@ -90,6 +90,7 @@ async function renderDashboard() {
       <span class="badge gray">Shared by ${esc(d.owner_name)}</span>
       <span class="badge">${d.role === 'editor' ? 'Can edit' : 'View only'}</span>
       <span class="muted">${fmtDate(d.updated_at)}</span>
+      <button data-leave="${d.id}" data-title="${esc(d.title)}" title="Remove this document from your list">Leave</button>
     </div>`).join('');
 
   app.innerHTML = `${headerHtml()}<main class="wrap">
@@ -135,6 +136,14 @@ async function renderDashboard() {
       catch (e) { msg.textContent = e.message; }
     };
   });
+
+  app.querySelectorAll('[data-leave]').forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm(`Leave "${b.dataset.title}"? You will lose access until the owner shares it again.`)) return;
+      try { await api('DELETE', `/api/docs/${b.dataset.leave}/share/${me.id}`); renderDashboard(); }
+      catch (e) { msg.textContent = e.message; }
+    };
+  });
 }
 
 /* ---------- editor ---------- */
@@ -171,10 +180,12 @@ async function renderEditor(id) {
       <span id="status" aria-live="polite">${canEdit ? 'Saved' : 'Read-only'}</span>
       <span id="presence" class="presence" aria-live="polite"></span>
       <span class="spacer"></span>
+      ${canEdit ? `<label class="btn" title="Append a .txt or .md file to the end of this document (max 1 MB)">Import .txt / .md<input id="importFile" type="file" accept=".txt,.md,.markdown" hidden></label>` : ''}
       <a class="btn" id="mdBtn" href="/api/docs/${id}/export" download title="Download as Markdown">Export .md</a>
       <button id="pdfBtn" title="Opens the print dialog; choose Save as PDF">Export PDF</button>
       ${role === 'owner' ? '<button id="shareBtn" class="primary">Share</button>' : ''}
     </div>
+    <div class="access muted" id="access"></div>
     <div id="banner"></div>
     ${canEdit ? `<div class="toolbar" id="toolbar" role="toolbar" aria-label="Formatting">
       <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
@@ -249,7 +260,13 @@ async function renderEditor(id) {
     setStatus('Not saved', true);
     const b = document.getElementById('banner');
     b.innerHTML = `<div class="banner">This document was updated by someone else, so your latest edit was not saved.
+      Copy your version first if you want to keep it, then load the latest.
+      <button id="copyMine">Copy my version</button>
       <button id="reload" class="primary">Load latest version</button></div>`;
+    document.getElementById('copyMine').onclick = async (e) => {
+      try { await navigator.clipboard.writeText(page.innerText); e.target.textContent = 'Copied'; }
+      catch { e.target.textContent = 'Copy failed: select the text and copy it manually'; }
+    };
     document.getElementById('reload').onclick = async () => { c.dirty = false; await teardownEditor(); renderEditor(id); };
   }
 
@@ -334,6 +351,36 @@ async function renderEditor(id) {
     document.title = prev;
   };
 
+  // Who has access: visible to every role, so collaborators know who else can read or edit.
+  const accessEl = document.getElementById('access');
+  const drawAccess = (shares) => {
+    const others = shares.map((s) => `${esc(s.name)} (${s.role === 'editor' ? 'can edit' : 'view only'})`);
+    accessEl.innerHTML = `Owner: ${esc(owner.name)}${others.length ? ` · Shared with: ${others.join(', ')}` : ' · Not shared'}`;
+  };
+  drawAccess(data.shares);
+  c.drawAccess = drawAccess;
+
+  const importInput = document.getElementById('importFile');
+  if (importInput) {
+    importInput.onchange = async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file || c.conflict) return;
+      if (!/\.(txt|md|markdown)$/i.test(file.name)) { setStatus('Unsupported file type. Use .txt or .md.', true); return; }
+      if (file.size > 1024 * 1024) { setStatus('File is too large (max 1 MB).', true); return; }
+      try {
+        if (c.dirty) await save(); // persist local edits first so the import appends to them
+        if (c.conflict) return;
+        const r = await api('POST', `/api/docs/${id}/import`, { filename: file.name, text: await file.text(), baseVersion: c.version });
+        c.version = r.version;
+        page.innerHTML = r.content || '<p><br></p>';
+        setStatus(`Imported ${file.name}`);
+      } catch (err) {
+        if (err.status === 409) { c.conflict = true; showConflict(); } else setStatus(`Import failed: ${err.message}`, true);
+      }
+    };
+  }
+
   if (role === 'owner') bindShareDialog(id, data.shares);
 }
 
@@ -364,7 +411,10 @@ async function bindShareDialog(id, initialShares) {
         : '<div class="muted">Not shared with anyone yet.</div>'}</div>
       <div style="text-align:right"><button id="shClose">Done</button></div>`;
 
-    const act = async (fn) => { try { shares = (await fn()).shares; draw(); } catch (e) { draw(e.message); } };
+    const act = async (fn) => {
+      try { shares = (await fn()).shares; if (ctx && ctx.drawAccess) ctx.drawAccess(shares); draw(); }
+      catch (e) { draw(e.message); }
+    };
     dlg.querySelector('#shAdd').onclick = () => act(() => api('POST', `/api/docs/${id}/share`, {
       email: dlg.querySelector('#shEmail').value, role: dlg.querySelector('#shRole').value }));
     dlg.querySelectorAll('[data-role]').forEach((sel) => {

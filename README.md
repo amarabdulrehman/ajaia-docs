@@ -17,7 +17,7 @@ The database file and demo data are created automatically on first start.
 ```bash
 npm test
 ```
-12 API tests (node:test): auth, create/rename/edit/reopen, XSS sanitization, validation + version conflict, full sharing lifecycle, share validation, `.md`/`.txt` upload, Markdown export (all roles, strangers refused), presence.
+15 API tests (node:test): auth, create/rename/edit/reopen, XSS sanitization, validation + version conflict, full sharing lifecycle, share validation, `.md`/`.txt` upload, Markdown export (all roles, strangers refused), presence, import-into-document (roles + version check), leave/delete access removal, logout, cross-site request refusal, health check.
 
 ## Demo accounts (no passwords - demo login)
 | Email | Name |
@@ -31,8 +31,8 @@ npm test
 ## Features
 - Create, rename, edit, auto-save, reopen, delete documents
 - Formatting: bold, italic, underline, H1/H2/H3, normal text, bulleted and numbered lists (toolbar + Ctrl+B/I/U)
-- **File upload:** `.txt` and `.md` (max 1 MB) become a new editable document (headings, lists, bold/italic are converted from Markdown). Other types are rejected with a clear message. **`.docx` is not supported.**
-- Sharing: owner can share by email as *Can edit* or *View only*, change the role, or remove access. Dashboard separates **My documents** (Owner badge) from **Shared with me** (shared-by + role badge). Viewers get a read-only page with no toolbar.
+- **File upload:** `.txt` and `.md` (max 1 MB) become a new editable document from the dashboard, or are appended to the open document with **Import .txt / .md** in the editor (headings, lists, bold/italic are converted from Markdown). Other types are rejected with a clear message. **`.docx` is not supported.**
+- Sharing: owner can share by email as *Can edit* or *View only*, change the role, or remove access. Everyone with access sees an "Owner / Shared with" line in the editor, and a shared user can **Leave** a document from the dashboard. Dashboard separates **My documents** (Owner badge) from **Shared with me** (shared-by + role badge). Viewers get a read-only page with no toolbar.
 - Persistence in SQLite; formatting stored as sanitized HTML
 - **Stretch 1, Export:** *Export .md* downloads the document as Markdown (works for owner, editor and viewer; underline is kept as `<u>` because Markdown has none). *Export PDF* opens the browser's print dialog (choose "Save as PDF"); print styles hide the app chrome so only the document is printed.
 - **Stretch 2, Presence:** avatars and "Bob is viewing / editing" show who else has the document open (5 s heartbeat, 12 s timeout)

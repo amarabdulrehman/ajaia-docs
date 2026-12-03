@@ -47,6 +47,7 @@ h2 { font-size:16px; margin:24px 0 8px; }
 .page[contenteditable="false"] { background:#fcfcfd; }
 .page h1 { font-size:2em; margin:.6em 0 .3em; } .page h2 { font-size:1.5em; margin:.6em 0 .3em; } .page h3 { font-size:1.2em; }
 .page p { margin:.5em 0; }
+.access { font-size:13px; padding:6px 20px; background:#fff; border-bottom:1px solid var(--line); }
 .banner { background:#fff7ed; border:1px solid #fed7aa; padding:10px 20px; display:flex; gap:12px; align-items:center; }
 
 dialog { border:1px solid var(--line); border-radius:12px; padding:20px; width:min(480px, 92vw); }
@@ -63,7 +64,7 @@ a.btn { text-decoration:none; display:inline-block; }
 .avatar { width:28px; height:28px; border-radius:50%; background:#e0e7ff; color:#3730a3; display:grid; place-items:center; font-size:12px; font-weight:600; border:2px solid transparent; }
 .avatar.typing { border-color:#12b76a; }
 @media print {
-  .topbar, .docbar, .toolbar, #banner { display:none !important; }
+  .topbar, .docbar, .toolbar, #banner, .access { display:none !important; }
   body { background:#fff; }
   .page { border:0; box-shadow:none; margin:0; padding:0; max-width:none; min-height:0; }
 }

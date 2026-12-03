@@ -178,3 +178,67 @@ test('presence: collaborators see each other, never themselves, strangers are re
   assert.deepEqual(a2.data.viewers.map((v) => [v.name, v.typing]), [['Bob Smith', true]]);
   assert.equal((await carol('POST', url, {})).status, 404);
 });
+
+test('import a file into an existing document: appends, respects roles and versions', async () => {
+  const alice = await login('alice@example.com');
+  const bob = await login('bob@example.com');
+  const { data: { id } } = await alice('POST', '/api/docs', {});
+  await alice('PUT', `/api/docs/${id}`, { content: '<p>Existing draft</p>', baseVersion: 1 });
+  await alice('POST', `/api/docs/${id}/share`, { email: 'bob@example.com', role: 'viewer' });
+
+  const ok = await alice('POST', `/api/docs/${id}/import`, { filename: 'notes.md', text: '## Added\n- one', baseVersion: 2 });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.data.version, 3);
+  assert.match(ok.data.content, /^<p>Existing draft<\/p><h2>Added<\/h2><ul><li>one<\/li><\/ul>/);
+
+  const stale = await alice('POST', `/api/docs/${id}/import`, { filename: 'a.txt', text: 'x', baseVersion: 2 });
+  assert.equal(stale.status, 409);
+  const badType = await alice('POST', `/api/docs/${id}/import`, { filename: 'a.pdf', text: 'x' });
+  assert.equal(badType.status, 400);
+  const viewer = await bob('POST', `/api/docs/${id}/import`, { filename: 'a.txt', text: 'x' });
+  assert.equal(viewer.status, 403);
+});
+
+test('collaborators see who has access, can leave, and lose access when the owner deletes', async () => {
+  const alice = await login('alice@example.com');
+  const bob = await login('bob@example.com');
+  const carol = await login('carol@example.com');
+  const { data: { id } } = await alice('POST', '/api/docs', { title: 'Team plan' });
+  await alice('POST', `/api/docs/${id}/share`, { email: 'bob@example.com', role: 'editor' });
+  const s = await alice('POST', `/api/docs/${id}/share`, { email: 'carol@example.com', role: 'viewer' });
+  const carolId = s.data.shares.find((x) => x.email === 'carol@example.com').user_id;
+
+  const asBob = await bob('GET', `/api/docs/${id}`);
+  assert.deepEqual(asBob.data.shares.map((x) => x.email).sort(), ['bob@example.com', 'carol@example.com']);
+
+  // Bob cannot remove Carol, but Carol can remove herself
+  assert.equal((await bob('DELETE', `/api/docs/${id}/share/${carolId}`)).status, 403);
+  assert.equal((await carol('DELETE', `/api/docs/${id}/share/${carolId}`)).status, 200);
+  assert.equal((await carol('GET', `/api/docs/${id}`)).status, 404);
+  assert.ok(!(await carol('GET', '/api/docs')).data.shared.some((d) => d.id === id));
+
+  // Owner deletes: Bob loses access and the doc leaves his list
+  assert.ok((await bob('GET', '/api/docs')).data.shared.some((d) => d.id === id));
+  assert.equal((await alice('DELETE', `/api/docs/${id}`)).status, 200);
+  assert.equal((await bob('GET', `/api/docs/${id}`)).status, 404);
+  assert.ok(!(await bob('GET', '/api/docs')).data.shared.some((d) => d.id === id));
+});
+
+test('logout ends the session; cross-site writes are refused; health check is public', async () => {
+  const alice = await login('alice@example.com');
+  assert.equal((await alice('POST', '/api/logout')).status, 200);
+  assert.equal((await alice('GET', '/api/docs')).status, 401);
+
+  const cookie = await (async () => { const r = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"email":"bob@example.com"}' }); return r.headers.get('set-cookie').split(';')[0]; })();
+  const cross = await fetch(base + '/api/docs', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', cookie, origin: 'https://evil.example' }, body: '{}',
+  });
+  assert.equal(cross.status, 403);
+  const same = await fetch(base + '/api/docs', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', cookie, origin: base }, body: '{}',
+  });
+  assert.equal(same.status, 201);
+
+  const health = await fetch(base + '/healthz');
+  assert.equal(health.status, 200);
+});

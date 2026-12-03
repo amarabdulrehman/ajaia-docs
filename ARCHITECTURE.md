@@ -10,12 +10,12 @@ The brief rewards depth in a few areas, so I put the effort into: (1) an editing
 
 ## Access model
 - Roles per document: `owner` (docs.owner_id), `editor` and `viewer` (rows in `shares`).
-- One function (`loadDoc`) resolves a user's role and is the single gate for every document route. Viewers get 403 on write; only the owner can delete/share/unshare. Users with no access get 404, not 403, so document existence is not leaked.
+- One function (`loadDoc`) resolves a user's role and is the single gate for every document route. Viewers get 403 on write; only the owner can delete/share/unshare (a collaborator may remove only their own access, i.e. "leave"). Users with no access get 404, not 403, so document existence is not leaked.
 - Auth is a **demo login** (pick a seeded account, HttpOnly SameSite cookie session). It exists to make sharing demonstrable; it is not real authentication.
 
 ## Content & safety
 - Documents are stored as HTML. Because shared documents are rendered in other users' browsers, the server runs an allow-list sanitizer on every write (keeps `p br h1-h3 ul ol li strong b em i u div`, strips all attributes and everything else). Pasting is forced to plain text on the client as a second layer. A CSP header is also set.
-- Uploads are read as text on the client and converted server-side (`.txt` to paragraphs, `.md` through a small Markdown-subset converter that escapes HTML), then sanitized like any other content.
+- Uploads are read as text on the client and converted server-side (`.txt` to paragraphs, `.md` through a small Markdown-subset converter that escapes HTML), then sanitized like any other content. The same converter backs two flows: a new document (`POST /api/upload`) and appending to an existing one (`POST /api/docs/:id/import`, owner/editor only, with the same version check as saves). Non-GET API requests whose `Origin` does not match the host are refused (CSRF defence on top of `SameSite=Lax`).
 
 ## Saving and concurrency
 - Auto-save 700 ms after typing stops; also on blur, Ctrl+S, and when navigating away.

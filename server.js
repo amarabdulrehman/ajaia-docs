@@ -302,6 +302,19 @@ function createApp(dbFile = ':memory:', { seedDocs = true } = {}) {
     }
   }
 
+  // Validate an uploaded text file and convert it to sanitized HTML (shared by "new doc" and "import into doc").
+  function convertUpload(body) {
+    const filename = typeof body.filename === 'string' ? body.filename : '';
+    const ext = path.extname(filename).toLowerCase();
+    if (!UPLOAD_EXTS.includes(ext)) throw new HttpError(400, 'Unsupported file type. Upload a .txt or .md file.');
+    if (typeof body.text !== 'string') throw new HttpError(400, 'Missing file contents');
+    if (Buffer.byteLength(body.text) > MAX_UPLOAD) throw new HttpError(413, 'File is too large (max 1 MB)');
+    if (body.text.includes('\u0000')) throw new HttpError(400, 'File does not look like text');
+    const html = ext === '.txt' ? textToHtml(body.text) : markdownToHtml(body.text);
+    const title = cleanTitle(path.basename(filename, ext).trim().slice(0, 120) || 'Imported document');
+    return { html: sanitizeHtml(html), title };
+  }
+
   const createDoc = (ownerId, title, html) => {
     const t = now();
     const r = q.insertDoc.run(ownerId, title, html, t, t);
@@ -313,6 +326,13 @@ function createApp(dbFile = ':memory:', { seedDocs = true } = {}) {
     const { pathname } = url;
     const method = req.method;
     let m;
+
+    // CSRF defence in depth (on top of SameSite=Lax): a cross-site browser request carries a foreign Origin.
+    if (method !== 'GET' && req.headers.origin) {
+      let originHost = null;
+      try { originHost = new URL(req.headers.origin).host; } catch { /* malformed */ }
+      if (originHost !== req.headers.host) throw new HttpError(403, 'Cross-site request refused');
+    }
 
     if (method === 'GET' && pathname === '/api/users') {
       // Demo only: lists seeded accounts so reviewers can pick one. Real auth would not expose this.
@@ -355,17 +375,24 @@ function createApp(dbFile = ':memory:', { seedDocs = true } = {}) {
     }
 
     if (method === 'POST' && pathname === '/api/upload') {
-      const body = await readJson(req);
-      const filename = typeof body.filename === 'string' ? body.filename : '';
-      const ext = path.extname(filename).toLowerCase();
-      if (!UPLOAD_EXTS.includes(ext)) throw new HttpError(400, 'Unsupported file type. Upload a .txt or .md file.');
-      if (typeof body.text !== 'string') throw new HttpError(400, 'Missing file contents');
-      if (Buffer.byteLength(body.text) > MAX_UPLOAD) throw new HttpError(413, 'File is too large (max 1 MB)');
-      if (body.text.includes('\u0000')) throw new HttpError(400, 'File does not look like text');
-      const html = ext === '.txt' ? textToHtml(body.text) : markdownToHtml(body.text);
-      const title = cleanTitle(path.basename(filename, ext).trim().slice(0, 120) || 'Imported document');
-      const doc = createDoc(user.id, title, sanitizeHtml(html));
+      const { html, title } = convertUpload(await readJson(req));
+      const doc = createDoc(user.id, title, html);
       return send(res, 201, { id: doc.id });
+    }
+
+    // Import a file into an existing document (appended at the end). Owner or editor only.
+    if ((m = /^\/api\/docs\/(\d+)\/import$/.exec(pathname)) && method === 'POST') {
+      const { doc, role } = loadDoc(user, Number(m[1]));
+      if (role === 'viewer') throw new HttpError(403, 'You have view-only access to this document');
+      const body = await readJson(req);
+      if (body.baseVersion !== undefined && body.baseVersion !== doc.version) {
+        throw new HttpError(409, 'This document was changed by someone else');
+      }
+      const { html } = convertUpload(body);
+      const content = cleanContent(doc.content + html);
+      const updated = now();
+      q.updateDoc.run(doc.title, content, updated, doc.id);
+      return send(res, 200, { content, version: doc.version + 1, updated_at: updated });
     }
 
     if ((m = /^\/api\/docs\/(\d+)$/.exec(pathname))) {
@@ -378,7 +405,7 @@ function createApp(dbFile = ':memory:', { seedDocs = true } = {}) {
           doc: { id: doc.id, title: doc.title, content: doc.content, version: doc.version, updated_at: doc.updated_at },
           role,
           owner,
-          shares: role === 'owner' ? q.sharesOf.all(id) : [],
+          shares: q.sharesOf.all(id), // everyone with access can see who else has it; only the owner can change it
         });
       }
       if (method === 'PUT') {
@@ -416,8 +443,11 @@ function createApp(dbFile = ':memory:', { seedDocs = true } = {}) {
 
     if ((m = /^\/api\/docs\/(\d+)\/share\/(\d+)$/.exec(pathname)) && method === 'DELETE') {
       const { doc, role } = loadDoc(user, Number(m[1]));
-      if (role !== 'owner') throw new HttpError(403, 'Only the owner can change sharing');
-      q.deleteShare.run(doc.id, Number(m[2]));
+      const target = Number(m[2]);
+      // The owner can remove anyone; a collaborator can only remove themselves ("leave").
+      if (role !== 'owner' && target !== user.id) throw new HttpError(403, 'Only the owner can change sharing');
+      q.deleteShare.run(doc.id, target);
+      if (role !== 'owner') return send(res, 200, { shares: [] });
       return send(res, 200, { shares: q.sharesOf.all(doc.id) });
     }
 
@@ -462,6 +492,7 @@ function createApp(dbFile = ':memory:', { seedDocs = true } = {}) {
     res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'");
     try {
       const url = new URL(req.url, 'http://localhost');
+      if (url.pathname === '/healthz') return send(res, 200, { ok: true });
       if (url.pathname.startsWith('/api/')) await api(req, res, url);
       else serveStatic(req, res, url);
     } catch (err) {

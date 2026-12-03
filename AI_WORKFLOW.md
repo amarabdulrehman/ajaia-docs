@@ -20,7 +20,7 @@
 I let the AI propose options, then chose two (export, presence) and rejected version history and comments as too large for the timebox, matching the brief's "one small enhancement" guidance.
 
 ## How correctness was verified
-- **Automated:** 12 API tests (`npm test`) covering auth, CRUD, formatting round-trip, sanitization, validation, optimistic-concurrency 409, the full sharing lifecycle (no access, viewer read-only, editor edit, revoke), share validation and file upload.
+- **Automated:** 15 API tests (`npm test`) covering auth, CRUD, formatting round-trip, sanitization, validation, optimistic-concurrency 409, the full sharing lifecycle (no access, viewer read-only, editor edit, revoke), share validation, file upload, import into an existing document, leave/delete access removal, logout, and cross-site request refusal.
 - **End to end in a real browser (Playwright/Chromium):** two separate users - Alice creates a doc, formats it (bold, H2, bullet list), reloads and confirms it persisted, shares it with Bob as view-only; Bob sees it under "Shared with me", has no toolbar and a non-editable page; Alice's later edit appears on Bob's screen via polling; a `.md` upload becomes a formatted document; presence avatars appear on both users' screens; the read-only viewer downloads a correct Markdown export; print view hides the toolbar; no unexpected console errors.
 - **Manual checks:** path-traversal requests to the static server return 404; unsupported upload types and unknown share emails produce clear UI errors.
 - **Not verified:** Firefox/Safari, mobile layouts, and behaviour with many simultaneous editors.

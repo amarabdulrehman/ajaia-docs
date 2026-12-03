@@ -23,7 +23,7 @@ Sharing demo: sign in as Alice in one browser and Bob in an incognito window. Al
 |---|---|
 | `server.js` | Backend: API, auth, sharing, sanitizer, importer, SQLite |
 | `public/` | Frontend (index.html, style.css, app.js) |
-| `test/api.test.js` | 12 automated tests |
+| `test/api.test.js` | 15 automated tests |
 | `README.md` | Setup, run, test, deploy, features |
 | `ARCHITECTURE.md` | Architecture note and tradeoffs |
 | `AI_WORKFLOW.md` | AI workflow note |
@@ -35,7 +35,7 @@ Sharing demo: sign in as Alice in one browser and Bob in an incognito window. Al
 | `.gitignore`, `.dockerignore`, `package.json` | Config files |
 
 ## What works end to end
-Create / rename / edit / auto-save / reopen / delete documents; bold, italic, underline, H1-H3, bulleted and numbered lists; `.txt` and `.md` upload into a new editable document; **stretch: Markdown/PDF export and presence indicators**; share by email as editor or viewer, change role, revoke; Owner vs Shared-with-me distinction; read-only viewer mode; SQLite persistence; live pickup of other users' edits (polling); stale-save conflict banner; input validation and error messages; 12 passing tests.
+Create / rename / edit / auto-save / reopen / delete documents; bold, italic, underline, H1-H3, bulleted and numbered lists; `.txt` and `.md` upload into a new editable document **or appended into an open document (Import)**; **stretch: Markdown/PDF export and presence indicators**; share by email as editor or viewer, change role, revoke; every collaborator sees who has access; shared users can **Leave** a document; Owner vs Shared-with-me distinction; read-only viewer mode; SQLite persistence; live pickup of other users' edits (polling); stale-save conflict banner with "Copy my version" so the losing edit is not silently lost; input validation and error messages; Origin-check CSRF guard; `/healthz`; 15 passing tests.
 
 ## Partial / incomplete
 - Auth is a demo login, not real authentication; sharing only works with existing accounts (the 3 seeded users).
