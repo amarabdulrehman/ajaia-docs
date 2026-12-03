@@ -39,9 +39,11 @@ npm test
 - Edits by other users appear automatically (4 s polling); a stale save is rejected with a "load latest" banner instead of silently overwriting
 
 ## Deployment
-A `Dockerfile` and `render.yaml` are included (Render free web service, Docker runtime). Any host that runs a Docker container or Node 22 works.
+**Live:** https://ajaia-docs-production-ce649160.up.railway.app
 
-**Caveat:** free hosting tiers have an ephemeral filesystem, so the SQLite file is reset when the service restarts or redeploys. Demo users and demo documents are re-seeded automatically, so reviewers can always test. For durable production data, attach a persistent volume at `/data` (the Docker image's default `DB_PATH`) or move to Postgres (see ARCHITECTURE.md).
+Deployed on **Railway** from this GitHub repo using the `Dockerfile` (Railway sets `PORT`; health check at `/healthz`). Every push to `main` redeploys. A `render.yaml` is also included for Render (Docker runtime). Any host that runs a Docker container or Node 22.13+ works.
+
+**Caveat:** the hosted service has no persistent volume attached, so the SQLite file is reset when the service restarts or redeploys. Demo users and demo documents are re-seeded automatically, so reviewers can always test. For durable production data, attach a persistent volume at `/data` (the Docker image's default `DB_PATH`) or move to Postgres (see ARCHITECTURE.md).
 
 ## Project layout
 ```

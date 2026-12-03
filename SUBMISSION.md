@@ -8,10 +8,11 @@ Candidate: Amar Abdur Rehman
 4. In an incognito window, open the same URL and sign in as **carol@example.com**: the doc is under "Shared with me", read-only.
 5. Back as Alice, on the dashboard: **Upload .txt / .md** turns a file into a new editable document. In a document, **Export .md** and **Export PDF** download it.
 
-Note: free hosting sleeps when idle (first load can take ~30-50 s) and its disk is not durable, so data resets on redeploy/restart. The demo accounts and docs are re-seeded.
+Note: hosted on Railway (one container, Docker). The container disk is not durable, so data resets when the service is redeployed or restarted; the demo accounts and demo documents are re-seeded automatically.
 
 ## Links
-- Live product: **<PASTE DEPLOYED URL>**
+- Live product: **https://ajaia-docs-production-ce649160.up.railway.app**
+- Source code (GitHub): https://github.com/amarabdulrehman/ajaia-docs
 - Walkthrough video: **<PASTE LOOM/YOUTUBE URL>** (also in `VIDEO_URL.txt`)
 
 ## Test accounts (no passwords; click to sign in)
@@ -27,7 +28,7 @@ Sharing demo: sign in as Alice in one browser and Bob in an incognito window. Al
 | `README.md` | Setup, run, test, deploy, features |
 | `ARCHITECTURE.md` | Architecture note and tradeoffs |
 | `AI_WORKFLOW.md` | AI workflow note |
-| `Dockerfile`, `render.yaml` | Deployment config |
+| `Dockerfile`, `render.yaml` | Deployment config (live on Railway from the Dockerfile; `render.yaml` is an alternative) |
 | `screenshots/` | Owner editor view, viewer (read-only) view |
 | `VIDEO_URL.txt` | Walkthrough video URL |
 | `ASSIGNMENT_BRIEF.md` | Working note: the original assignment text, for context (not a required deliverable) |
@@ -41,7 +42,7 @@ Create / rename / edit / auto-save / reopen / delete documents; bold, italic, un
 - Auth is a demo login, not real authentication; sharing only works with existing accounts (the 3 seeded users).
 - `.docx` upload is not supported (only `.txt`, `.md`; stated in the UI).
 - No real-time co-editing (no cursors/merge); concurrent edits are detected, not merged.
-- Free-tier hosting has an ephemeral disk: data resets on restart/redeploy (demo data is re-seeded).
+- The hosted demo has no persistent volume: data resets on restart/redeploy (demo data is re-seeded).
 - PDF export uses the browser print dialog (not a server-rendered PDF). Presence is in-memory (single server instance).
 - Tested in Chromium only.
 
